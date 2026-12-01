@@ -30,11 +30,8 @@ const struct HAL_KEY_GPIOKEY_CFG_T cfg_hw_gpio_key_cfg[CFG_HW_GPIOKEY_NUM] = {
     // Volume Up -> P2_3
     {HAL_KEY_CODE_FN4, {HAL_IOMUX_PIN_P2_3, HAL_IOMUX_FUNC_AS_GPIO, HAL_IOMUX_PIN_VOLTAGE_VIO, HAL_IOMUX_PIN_PULLUP_ENABLE}},
     
-    // NC / Noise Cancellation -> P1_6 (UART0_RX pin???? anker?????) - currently disabled (works strange), i'm confused about it, anc function is on double PWR press for now
-    // {HAL_KEY_CODE_FN5, {HAL_IOMUX_PIN_P1_6, HAL_IOMUX_FUNC_AS_GPIO, HAL_IOMUX_PIN_VOLTAGE_VIO, HAL_IOMUX_PIN_PULLUP_ENABLE}}
-    
-    // NFC - disabled because for some reason it triggers on its own
-    // {HAL_KEY_CODE_FN2, {HAL_IOMUX_PIN_P2_6, HAL_IOMUX_FUNC_AS_GPIO, HAL_IOMUX_PIN_VOLTAGE_VIO, HAL_IOMUX_PIN_PULLUP_ENABLE}} 
+    // NC / Noise Cancellation -> P1_6 (combined with PWR in hardware matrix: PWR | FN5)
+    {HAL_KEY_CODE_FN5, {HAL_IOMUX_PIN_P1_6, HAL_IOMUX_FUNC_AS_GPIO, HAL_IOMUX_PIN_VOLTAGE_VIO, HAL_IOMUX_PIN_PULLDOWN_ENABLE}, HAL_KEY_GPIOKEY_VAL_HIGH},
 };
 
 // ===================== BATTERY / CHARGER =====================
@@ -42,11 +39,9 @@ const struct HAL_KEY_GPIOKEY_CFG_T cfg_hw_gpio_key_cfg[CFG_HW_GPIOKEY_NUM] = {
 const struct HAL_IOMUX_PIN_FUNCTION_MAP app_battery_ext_charger_enable_cfg = {
     HAL_IOMUX_PIN_NUM, HAL_IOMUX_FUNC_AS_GPIO,
     HAL_IOMUX_PIN_VOLTAGE_VIO, HAL_IOMUX_PIN_PULLUP_ENABLE};
-
 const struct HAL_IOMUX_PIN_FUNCTION_MAP app_battery_ext_charger_detecter_cfg = {
-    HAL_IOMUX_PIN_P2_6, HAL_IOMUX_FUNC_AS_GPIO,
-    HAL_IOMUX_PIN_VOLTAGE_VIO, HAL_IOMUX_PIN_PULLUP_ENABLE}; // 2_6 is nfc
-
+    HAL_IOMUX_PIN_NUM, HAL_IOMUX_FUNC_AS_GPIO,
+    HAL_IOMUX_PIN_VOLTAGE_VIO, HAL_IOMUX_PIN_PULLUP_ENABLE};
 const struct HAL_IOMUX_PIN_FUNCTION_MAP app_battery_ext_charger_indicator_cfg = {
     HAL_IOMUX_PIN_NUM, HAL_IOMUX_FUNC_AS_GPIO,
     HAL_IOMUX_PIN_VOLTAGE_VIO, HAL_IOMUX_PIN_PULLUP_ENABLE};
@@ -445,25 +440,25 @@ const struct_anc_cfg *anc_coef_list_44p1k[ANC_COEF_LIST_NUM] = {
 #endif
 };
 
-const IIR_CFG_T audio_eq_sw_iir_cfg = {.gain0 = 0,
-                                       .gain1 = 0,
-                                       .num = 14,
-                                       .param = {
-                                           {IIR_TYPE_PEAK, -2.18, 10, 2},
-                                           {IIR_TYPE_PEAK, 7.27, 21, 2},
-                                           {IIR_TYPE_PEAK, 2.13, 42, 2},
-                                           {IIR_TYPE_PEAK, -1.53, 83, 2},
-                                           {IIR_TYPE_PEAK, -0.9, 120, 2},
-                                           {IIR_TYPE_PEAK, -4.23, 166, 2},
-                                           {IIR_TYPE_PEAK, -1.08, 333, 2},
-                                           {IIR_TYPE_PEAK, -1.37, 577, 2},
-                                           {IIR_TYPE_PEAK, 0.8, 1000, 2},
-                                           {IIR_TYPE_PEAK, 5.35, 2000, 2},
-                                           {IIR_TYPE_PEAK, 3.2, 4000, 2},
-                                           {IIR_TYPE_PEAK, -4.96, 8000, 2},
-                                           {IIR_TYPE_PEAK, 13.58, 16000, 2},
-                                           {IIR_TYPE_PEAK, 8.89, 20000, 2},
-                                       }};
+// AutoEq (oratory1990) Harman Target profile for Anker Soundcore Life Q35 (wired, passive)
+// 10-band full ParametricEQ for Software IIR
+const IIR_CFG_T audio_eq_sw_iir_cfg = {
+    .gain0 = -6.5f,
+    .gain1 = -6.5f,
+    .num = 10,
+    .param = {
+        {IIR_TYPE_LOW_SHELF,  +6.0f,   105.0f, 0.70f}, // Filter 1: Harman sub-bass boost
+        {IIR_TYPE_PEAK,       +4.8f,   467.0f, 0.76f}, // Filter 2
+        {IIR_TYPE_PEAK,       -7.5f,   145.0f, 1.00f}, // Filter 3: Clean mid-bass cut (keeps sub-bass punchy!)
+        {IIR_TYPE_PEAK,      +13.1f,  3831.0f, 1.33f}, // Filter 4
+        {IIR_TYPE_PEAK,       -8.0f,  2959.0f, 0.67f}, // Filter 5
+        {IIR_TYPE_HIGH_SHELF, -8.4f, 10000.0f, 0.70f}, // Filter 6
+        {IIR_TYPE_PEAK,       +3.1f,  6413.0f, 5.64f}, // Filter 7
+        {IIR_TYPE_PEAK,       -1.4f,  1255.0f, 3.99f}, // Filter 8
+        {IIR_TYPE_PEAK,       +1.6f,  1565.0f, 5.99f}, // Filter 9
+        {IIR_TYPE_PEAK,       +1.9f,  8670.0f, 4.42f}, // Filter 10
+    }
+};
 
 const IIR_CFG_T *const audio_eq_sw_iir_cfg_list[EQ_SW_IIR_LIST_NUM] = {
     &audio_eq_sw_iir_cfg,
@@ -474,19 +469,16 @@ const FIR_CFG_T audio_eq_hw_fir_cfg_44p1k = {.gain = 0.0f,
                                              .coef = {
                                                  (1 << 23) - 1,
                                              }};
-
 const FIR_CFG_T audio_eq_hw_fir_cfg_48k = {.gain = 0.0f,
                                            .len = 384,
                                            .coef = {
                                                (1 << 23) - 1,
                                            }};
-
 const FIR_CFG_T audio_eq_hw_fir_cfg_96k = {.gain = 0.0f,
                                            .len = 384,
                                            .coef = {
                                                (1 << 23) - 1,
                                            }};
-
 const FIR_CFG_T *const audio_eq_hw_fir_cfg_list[EQ_HW_FIR_LIST_NUM] = {
     &audio_eq_hw_fir_cfg_44p1k,
     &audio_eq_hw_fir_cfg_48k,
@@ -494,24 +486,36 @@ const FIR_CFG_T *const audio_eq_hw_fir_cfg_list[EQ_HW_FIR_LIST_NUM] = {
 };
 
 // hardware dac iir eq
-const IIR_CFG_T audio_eq_hw_dac_iir_cfg = audio_eq_sw_iir_cfg;
+const IIR_CFG_T audio_eq_hw_dac_iir_cfg = {
+    .gain0 = -6.0f,
+    .gain1 = -6.0f,
+    .num = 8,
+    .param = {
+        {IIR_TYPE_LOW_SHELF,  +5.5f,   105.0f, 0.70f},
+        {IIR_TYPE_PEAK,       -8.9f,   138.0f, 0.95f},
+        {IIR_TYPE_PEAK,       +2.1f,   520.0f, 1.40f},
+        {IIR_TYPE_PEAK,       -1.8f,  1350.0f, 2.10f},
+        {IIR_TYPE_PEAK,       +5.8f,  2250.0f, 1.75f},
+        {IIR_TYPE_PEAK,       +3.4f,  3750.0f, 2.20f},
+        {IIR_TYPE_PEAK,       -4.2f,  5350.0f, 3.50f},
+        {IIR_TYPE_HIGH_SHELF, -1.5f, 10000.0f, 0.70f},
+    }
+};
 
 const IIR_CFG_T *const POSSIBLY_UNUSED
     audio_eq_hw_dac_iir_cfg_list[EQ_HW_DAC_IIR_LIST_NUM] = {
         &audio_eq_hw_dac_iir_cfg,
 };
 
-// hardware dac iir eq
-const IIR_CFG_T audio_eq_hw_adc_iir_adc_cfg = audio_eq_sw_iir_cfg;
-
+// Hardware ADC IIR EQ
+const IIR_CFG_T audio_eq_hw_adc_iir_adc_cfg = audio_eq_hw_dac_iir_cfg;
 const IIR_CFG_T *const POSSIBLY_UNUSED
     audio_eq_hw_adc_iir_cfg_list[EQ_HW_ADC_IIR_LIST_NUM] = {
         &audio_eq_hw_adc_iir_adc_cfg,
 };
 
-// hardware iir eq
-const IIR_CFG_T audio_eq_hw_iir_cfg = audio_eq_sw_iir_cfg;
-
+// Hardware IIR EQ
+const IIR_CFG_T audio_eq_hw_iir_cfg = audio_eq_hw_dac_iir_cfg;
 const IIR_CFG_T *const POSSIBLY_UNUSED
     audio_eq_hw_iir_cfg_list[EQ_HW_IIR_LIST_NUM] = {
         &audio_eq_hw_iir_cfg,

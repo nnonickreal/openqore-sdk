@@ -137,7 +137,9 @@ int app_key_handle_registration(const APP_KEY_HANDLE *key_handle) {
   return 0;
 }
 
-void app_key_handle_clear(void) { list_clear(app_key_conifg.key_list); }
+void app_key_handle_clear(void) { 
+  list_clear(app_key_conifg.key_list); 
+}
 
 int app_key_open(int checkPwrKey) {
   APP_KEY_TRACE(2, "%s %x", __func__, app_key_conifg.key_list);
